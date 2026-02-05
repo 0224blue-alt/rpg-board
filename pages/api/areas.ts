@@ -1,18 +1,16 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { db } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 
-interface Area {
-    id: number;
-    name: string;
-    description: string | null;
-    created_at: string;
-}
-
-export default function handler(req: NextApiRequest, res: NextApiResponse) {
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method === "GET") {
         try {
-            const areas = db.prepare("SELECT * FROM areas ORDER BY id ASC").all() as Area[];
-            res.status(200).json(areas);
+            const { data, error } = await supabase
+                .from("areas")
+                .select("*")
+                .order("id", { ascending: true });
+
+            if (error) throw error;
+            res.status(200).json(data);
         } catch (error) {
             console.error("Error fetching areas:", error);
             res.status(500).json({ error: "Failed to fetch areas" });
@@ -25,10 +23,14 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
                 return res.status(400).json({ error: "Name is required" });
             }
 
-            const result = db.prepare("INSERT INTO areas (name, description) VALUES (?, ?)").run(name, description || null);
-            const newArea = db.prepare("SELECT * FROM areas WHERE id = ?").get(result.lastInsertRowid) as Area;
+            const { data, error } = await supabase
+                .from("areas")
+                .insert([{ name, description: description || null }])
+                .select()
+                .single();
 
-            res.status(201).json(newArea);
+            if (error) throw error;
+            res.status(201).json(data);
         } catch (error) {
             console.error("Error creating area:", error);
             res.status(500).json({ error: "Failed to create area" });
